@@ -85,7 +85,12 @@ export class GameScene {
     this.camera.position.set(0, 1.6, 0);
 
     // Renderer initialized with alpha transparency enabled for AR backing video overlay
-    this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, alpha: true });
+    this.renderer = new THREE.WebGLRenderer({ 
+      canvas: this.canvas, 
+      antialias: true, 
+      alpha: true,
+      preserveDrawingBuffer: true 
+    });
     this.renderer.setSize(width, height);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.shadowMap.enabled = true;

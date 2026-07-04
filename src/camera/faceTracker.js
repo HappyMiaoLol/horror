@@ -92,13 +92,39 @@ export class MediaPipeFaceTracker {
     return true;
   }
 
-  stop() {
-    this.isTracking = false;
-    
+  stopCameraOnly() {
     if (this.camera) {
       try { this.camera.stop(); } catch(e) {}
       this.camera = null;
     }
+  }
+
+  async restartCameraOnly() {
+    if (!this.isTracking || !this.faceMesh) return;
+    this.stopCameraOnly();
+    try {
+      if (window.Camera) {
+        this.camera = new window.Camera(this.video, {
+          onFrame: async () => {
+            if (this.isTracking) {
+              await this.faceMesh.send({ image: this.video });
+            }
+          },
+          width: 140,
+          height: 110,
+          facingMode: 'user'
+        });
+        await this.camera.start();
+      }
+    } catch (e) {
+      console.warn('Failed restarting front camera for face tracking: ', e);
+    }
+  }
+
+  stop() {
+    this.isTracking = false;
+    
+    this.stopCameraOnly();
 
     if (this.micStream) {
       this.micStream.getTracks().forEach(track => track.stop());

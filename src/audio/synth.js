@@ -1374,6 +1374,48 @@ class ProceduralAudioEngine {
       view.setUint8(offset + i, string.charCodeAt(i));
     }
   }
+
+  playCameraShutterSound() {
+    this.init();
+    const ctx = this.ctx;
+    const t = ctx.currentTime;
+    
+    // 1. High frequency mechanical shutter click (triangle sweep)
+    const osc = ctx.createOscillator();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(600, t);
+    osc.frequency.exponentialRampToValueAtTime(120, t + 0.1);
+    
+    const gainNode = ctx.createGain();
+    gainNode.gain.setValueAtTime(0.25, t);
+    gainNode.gain.exponentialRampToValueAtTime(0.001, t + 0.1);
+    
+    osc.connect(gainNode);
+    gainNode.connect(ctx.destination);
+    osc.start(t);
+    osc.stop(t + 0.12);
+
+    // 2. Wind-up click/shutter noise burst
+    const noiseOsc = ctx.createOscillator();
+    noiseOsc.type = 'sawtooth';
+    noiseOsc.frequency.setValueAtTime(150, t);
+    
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(1000, t);
+    filter.Q.setValueAtTime(3, t);
+
+    const noiseGain = ctx.createGain();
+    noiseGain.gain.setValueAtTime(0.12, t + 0.02);
+    noiseGain.gain.exponentialRampToValueAtTime(0.001, t + 0.08);
+
+    noiseOsc.connect(filter);
+    filter.connect(noiseGain);
+    noiseGain.connect(ctx.destination);
+    
+    noiseOsc.start(t + 0.02);
+    noiseOsc.stop(t + 0.09);
+  }
 }
 
 export const audioSynth = new ProceduralAudioEngine();

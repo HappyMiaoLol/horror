@@ -1537,6 +1537,57 @@ body, html {
   }
 }
 
+/* --- Camera Flash & Photo Capture Button --- */
+.camera-flash {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  background-color: #ffffff;
+  z-index: 99999;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.05s ease-out;
+}
+
+.camera-flash.flash-active {
+  opacity: 1;
+  transition: none;
+}
+
+.hud-capture-btn {
+  position: absolute;
+  bottom: 20px;
+  right: 320px;
+  width: 55px;
+  height: 55px;
+  background-color: rgba(5, 12, 6, 0.85);
+  border: 2px solid var(--neon-cyan);
+  color: var(--neon-cyan);
+  border-radius: 50%;
+  font-size: 1.4rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 0 15px rgba(0, 243, 255, 0.2), 0 0 5px rgba(0, 243, 255, 0.1) inset;
+  pointer-events: auto;
+  z-index: 15;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.hud-capture-btn:hover {
+  background-color: var(--neon-cyan);
+  color: #000;
+  box-shadow: 0 0 20px var(--neon-cyan);
+  transform: scale(1.08);
+}
+
+.hud-capture-btn:active {
+  transform: scale(0.92);
+}
+
 /* --- Mobile Responsive Rules --- */
 @media (max-width: 768px) {
   /* Lobby adjustments */
@@ -1647,5 +1698,22 @@ body, html {
   }
   .signal-container {
     height: 200px !important;
+  }
+
+  /* Float capture button on right-center for easy thumb access on mobile */
+  .hud-capture-btn {
+    bottom: auto !important;
+    top: 50% !important;
+    right: 15px !important;
+    transform: translateY(-50%) !important;
+    width: 50px !important;
+    height: 50px !important;
+    font-size: 1.25rem !important;
+  }
+  .hud-capture-btn:hover {
+    transform: translateY(-50%) scale(1.05) !important;
+  }
+  .hud-capture-btn:active {
+    transform: translateY(-50%) scale(0.95) !important;
   }
 }

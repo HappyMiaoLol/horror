@@ -89,6 +89,7 @@ class GameController {
     this.lobbyDownloadBtn = document.getElementById('lobby-download-btn');
     this.downloadModal = document.getElementById('download-modal');
     this.closeDownloadModalBtn = document.getElementById('close-download-modal');
+    this.hudCaptureBtn = document.getElementById('hud-capture-btn');
 
     // Viewfinder Scanner UI elements
     this.cameraOverlay = document.getElementById('camera-scanner-view');
@@ -123,6 +124,9 @@ class GameController {
     this.restartBtn.addEventListener('click', () => this.resetGame());
     this.playPrivateAudioBtn.addEventListener('click', () => this.togglePrivateAudio());
     this.arToggleBtn.addEventListener('click', () => this.toggleARMode());
+    if (this.hudCaptureBtn) {
+      this.hudCaptureBtn.addEventListener('click', () => this.triggerCapture());
+    }
 
     // Sound Download Modal bindings
     if (this.lobbyDownloadBtn && this.downloadModal) {
@@ -588,19 +592,55 @@ class GameController {
       this.isScreenDragging = false;
     };
 
+    let initialPinchDistance = null;
+    let initialFOV = null;
+
     canvas.addEventListener('touchstart', (e) => {
+      if (e.touches.length === 2) {
+        e.preventDefault();
+        const dx = e.touches[0].clientX - e.touches[1].clientX;
+        const dy = e.touches[0].clientY - e.touches[1].clientY;
+        initialPinchDistance = Math.hypot(dx, dy);
+        if (this.gameScene && this.gameScene.camera) {
+          initialFOV = this.gameScene.camera.fov;
+        }
+        return;
+      }
+      
       if (e.touches[0].clientX < 150 && e.touches[0].clientY > window.innerHeight - 150) return;
       
       const touch = e.touches[0];
       onLookStart(touch.clientX, touch.clientY);
-    });
+    }, { passive: false });
 
     canvas.addEventListener('touchmove', (e) => {
+      if (e.touches.length === 2 && initialPinchDistance !== null && initialFOV !== null) {
+        e.preventDefault();
+        const dx = e.touches[0].clientX - e.touches[1].clientX;
+        const dy = e.touches[0].clientY - e.touches[1].clientY;
+        const newDist = Math.hypot(dx, dy);
+        
+        const ratio = newDist / initialPinchDistance;
+        
+        if (this.gameScene && this.gameScene.camera) {
+          const targetFOV = initialFOV / ratio;
+          this.gameScene.camera.fov = Math.max(25, Math.min(85, targetFOV));
+          this.gameScene.camera.updateProjectionMatrix();
+        }
+        return;
+      }
+
       const touch = e.touches[0];
       onLookMove(touch.clientX, touch.clientY);
-    });
+    }, { passive: false });
 
-    canvas.addEventListener('touchend', onLookEnd);
+    canvas.addEventListener('touchend', (e) => {
+      if (e.touches.length < 2) {
+        initialPinchDistance = null;
+        initialFOV = null;
+      }
+      onLookEnd();
+    });
 
     canvas.addEventListener('mousedown', (e) => {
       onLookStart(e.clientX, e.clientY);
@@ -623,6 +663,11 @@ class GameController {
       this.arToggleBtn.textContent = 'AR 모드 전환 [ON]';
       this.arToggleBtn.classList.add('active');
       
+      // Stop face tracking front webcam first to avoid hardware conflicts
+      if (this.faceTracker) {
+        this.faceTracker.stopCameraOnly();
+      }
+
       try {
         if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
           const videoEl = document.getElementById('ar-background-video');
@@ -648,6 +693,11 @@ class GameController {
         this.arBackgroundStream = null;
       }
       document.getElementById('ar-background-video').srcObject = null;
+
+      // Restart front-facing camera for face tracking
+      if (this.faceTracker) {
+        this.faceTracker.restartCameraOnly();
+      }
 
       if (this.gameScene) {
         this.gameScene.toggleARMode(false);
@@ -1214,6 +1264,47 @@ class GameController {
         activeBtn.style.opacity = '1';
       }
     });
+  }
+
+  triggerCapture() {
+    // Play camera shutter sound
+    audioSynth.playCameraShutterSound();
+
+    // Trigger flash screen overlay animation
+    const flash = document.getElementById('camera-flash');
+    if (flash) {
+      flash.classList.remove('hidden');
+      flash.classList.add('flash-active');
+      
+      // Force repaint
+      flash.offsetHeight;
+
+      setTimeout(() => {
+        flash.classList.remove('flash-active');
+        setTimeout(() => {
+          flash.classList.add('hidden');
+        }, 150);
+      }, 40);
+    }
+
+    // Capture WebGL rendering context
+    const canvas = document.getElementById('game-canvas');
+    if (canvas && this.gameScene) {
+      try {
+        // Re-render immediately to guarantee preserveDrawingBuffer holds the active view
+        this.gameScene.renderer.render(this.gameScene.scene, this.gameScene.camera);
+        
+        const dataUrl = canvas.toDataURL('image/png');
+        const a = document.createElement('a');
+        a.href = dataUrl;
+        a.download = `Namsan_1993_Capture_${Date.now()}.png`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+      } catch (err) {
+        console.error('Screenshot capture failed: ', err);
+      }
+    }
   }
 
   startPhase2() {
